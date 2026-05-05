@@ -1,0 +1,10 @@
+mockmate-backend/target/
+mockmate-frontend/node_modules/
+mockmate-frontend/.next/
+.code-auto/
+.idea/
+.vscode/
+*.log
+err.txt
+mockmate-backend/data/
+.codeauto/

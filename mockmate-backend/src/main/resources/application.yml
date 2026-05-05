@@ -1,0 +1,32 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: mockmate
+  datasource:
+    url: jdbc:h2:file:./data/db/mockmate;DB_CLOSE_DELAY=-1;MODE=PostgreSQL
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+        dialect: org.hibernate.dialect.H2Dialect
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+
+# Local file storage
+mockmate:
+  storage:
+    path: ${MOCKMATE_STORAGE_PATH:./data}
+
+logging:
+  level:
+    com.mockmate: DEBUG
