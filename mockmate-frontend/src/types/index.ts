@@ -123,3 +123,37 @@ export interface PracticeRequest {
   weaknessIds: number[];
   configId?: number;
 }
+
+// Knowledge Base
+export interface KnowledgeResponse {
+  id: number;
+  companyName: string;
+  interviewStyle?: string;
+  commonQuestions?: string;
+  source: string;
+  tags?: string;
+  sourceUrl?: string;
+  position?: string;
+  createdAt: string;
+}
+
+export interface KnowledgeRequest {
+  companyName: string;
+  interviewStyle?: string;
+  commonQuestions?: string;
+  source?: string;
+  tags?: string;
+  sourceUrl?: string;
+  position?: string;
+}
+
+export interface CrawlRequest {
+  companyName: string;
+  sourceUrl?: string;
+  position?: string;
+}
+
+export interface ExtractRequest {
+  content?: string;
+  sourceUrl?: string;
+}

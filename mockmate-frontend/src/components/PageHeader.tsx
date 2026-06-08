@@ -1,5 +1,3 @@
-import Link from 'next/link';
-
 export function PageHeader({
   title,
   subtitle,
@@ -10,12 +8,18 @@ export function PageHeader({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="flex items-center justify-between mb-8">
-      <div>
-        <h1 className="text-2xl font-bold">{title}</h1>
-        {subtitle && <p className="text-gray-500 mt-1">{subtitle}</p>}
+    <div className="flex items-end justify-between mb-10">
+      <div className="relative z-10">
+        <h1 className="text-[32px] font-bold tracking-[0.02em] text-[#1d1d1f] leading-tight">
+          {title}
+        </h1>
+        {subtitle && (
+          <p className="text-[15px] text-[#6e6e73] mt-1.5 font-medium">
+            {subtitle}
+          </p>
+        )}
       </div>
-      {action && <div>{action}</div>}
+      {action && <div className="relative z-10">{action}</div>}
     </div>
   );
 }

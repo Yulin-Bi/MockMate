@@ -15,99 +15,88 @@ export default function ReviewPage() {
   const [loading, setLoading] = useState(true);
   const [expandedRound, setExpandedRound] = useState<number | null>(null);
 
-  useEffect(() => {
-    if (!sessionId) return;
-    reviewApi.get(Number(sessionId)).then(setReview).finally(() => setLoading(false));
-  }, [sessionId]);
+  useEffect(() => { if (sessionId) reviewApi.get(Number(sessionId)).then(setReview).finally(() => setLoading(false)); }, [sessionId]);
 
-  const handlePractice = async (weaknessIds: number[]) => {
-    try { const res = await reviewApi.createPractice({ weaknessIds }); router.push(`/interview/${res.sessionId}`); }
-    catch { alert('创建加练失败'); }
+  const practice = async (ids: number[]) => {
+    try { const r = await reviewApi.createPractice({ weaknessIds: ids }); router.push(`/interview/${r.sessionId}`); } catch { alert('创建加练失败'); }
   };
 
-  if (loading) return <div><Navbar /><main className="max-w-4xl mx-auto px-4 py-10"><p className="text-gray-500 text-sm">加载中...</p></main></div>;
-  if (!review) return <div><Navbar /><main className="max-w-4xl mx-auto px-4 py-10"><p className="text-red-400">无法加载复盘数据</p></main></div>;
+  if (loading) return <div><Navbar /><main className="max-w-4xl mx-auto px-6 py-12 relative z-10"><p className="text-[#86868b]">加载中...</p></main></div>;
+  if (!review) return <div><Navbar /><main className="max-w-4xl mx-auto px-6 py-12 relative z-10"><p className="text-[#ff3b30]">无法加载</p></main></div>;
+
+  const btn = "px-5 py-2.5 bg-[#0071e3] hover:bg-[#0077ed] rounded-xl text-[13px] font-semibold text-white transition-all active:scale-[0.98]";
+  const gbtn = "px-5 py-2.5 border border-[rgba(0,0,0,0.10)] hover:border-[rgba(0,0,0,0.18)] rounded-xl text-[13px] font-medium text-[#6e6e73] hover:text-[#1d1d1f] transition-all";
+  const sec = "text-[13px] font-semibold uppercase tracking-[0.08em] text-[#86868b] mb-4 pb-2.5 border-b border-[rgba(0,0,0,0.08)]";
 
   return (
     <div><Navbar />
-      <main className="max-w-4xl mx-auto px-4 py-10">
-        <PageHeader title={`面试复盘 #${review.sessionId}`}
-          subtitle={`${review.totalQuestions} 轮面试 · ${new Date(review.createdAt).toLocaleString()}`}
-          action={review.status === 'IN_PROGRESS'
-            ? <button onClick={() => router.push(`/interview/${review.sessionId}`)} className="px-4 py-2 bg-yellow-600 hover:bg-yellow-500 rounded-lg text-sm font-medium transition-colors">继续面试</button>
-            : <button onClick={() => router.push('/configs')} className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 rounded-lg text-sm font-medium transition-colors">再面一次</button>
-          } />
+      <main className="max-w-4xl mx-auto px-6 py-12 relative z-10">
+        <PageHeader title="面试复盘" subtitle={`#${review.sessionId} · ${review.totalQuestions} 轮 · ${new Date(review.createdAt).toLocaleString()}`}
+          action={review.status === 'IN_PROGRESS' ? <button onClick={() => router.push(`/interview/${review.sessionId}`)} className={btn}>继续面试</button> : <button onClick={() => router.push('/configs')} className={gbtn}>再面一次</button>}
+        />
 
         {review.weaknesses.length > 0 && (
-          <div className="mb-10">
-            <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">🎯 薄弱知识点
-              <button onClick={() => handlePractice(review.weaknesses.map(w => w.id))}
-                className="text-xs px-3 py-1 bg-indigo-600 hover:bg-indigo-500 rounded transition-colors font-normal">针对加练</button>
-            </h2>
+          <div className="mb-12">
+            <div className="flex items-center gap-3 mb-5">
+              <h2 className="text-[17px] font-semibold text-[#1d1d1f]">薄弱知识点</h2>
+              <button onClick={() => practice(review.weaknesses.map(w => w.id))} className="px-4 py-1.5 bg-[#0071e3] hover:bg-[#0077ed] rounded-full text-[12px] font-semibold text-white transition-all active:scale-[0.98]">针对加练</button>
+            </div>
             <div className="grid grid-cols-2 gap-3">
               {review.weaknesses.map((w) => (
-                <div key={w.id} className="p-4 bg-gray-900 border border-red-500/20 rounded-xl">
-                  <div className="flex items-center gap-2 mb-1"><span className="font-medium text-sm">{w.tag}</span>
-                    <span className="text-xs px-2 py-0.5 rounded bg-red-500/20 text-red-400">{w.addressed ? '已加练' : '未解决'}</span></div>
-                  <p className="text-gray-500 text-xs">{w.description}</p>
+                <div key={w.id} className="glass p-4">
+                  <div className="flex items-center gap-2 mb-1.5">
+                    <span className="text-[14px] font-semibold text-[#1d1d1f]">{w.tag}</span>
+                    <span className={`text-[11px] font-medium px-2 py-0.5 rounded-full ${w.addressed ? 'bg-[rgba(52,199,89,0.12)] text-[#34c759]' : 'bg-[rgba(255,59,48,0.10)] text-[#ff3b30]'}`}>{w.addressed ? '已加练' : '未解决'}</span>
+                  </div>
+                  <p className="text-[#86868b] text-[13px]">{w.description}</p>
                 </div>
               ))}
             </div>
           </div>
         )}
 
-        <h2 className="text-lg font-semibold mb-4">📋 对话记录</h2>
-        <div className="space-y-4">
-          {review.conversations.map((conv) => (
-            <div key={conv.round} className="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden">
-              <button onClick={() => setExpandedRound(expandedRound === conv.round ? null : conv.round)}
-                className="w-full p-4 text-left flex items-start gap-4 hover:bg-gray-800/50 transition-colors">
-                <span className="text-gray-500 text-sm mt-0.5 shrink-0">第{conv.round}轮</span>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium mb-1">🤖 {conv.question}</p>
-                  {conv.userAnswer && <p className="text-sm text-gray-400 line-clamp-2">👤 {conv.userAnswer}</p>}
-                </div>
-                <span className="text-gray-600 text-sm shrink-0">{expandedRound === conv.round ? '▲' : '▼'}</span>
-              </button>
-              {expandedRound === conv.round && (
-                <div className="px-4 pb-4 border-t border-gray-800 pt-4 space-y-4">
-                  <div>
-                    <div className="text-xs text-gray-500 mb-2 font-medium">👤 你的回答</div>
-                    <div className="p-3 bg-gray-800 rounded-lg text-sm text-gray-300 whitespace-pre-wrap">{conv.userAnswer || '（未作答）'}</div>
+        <div className={sec}>对话记录</div>
+        <div className="space-y-3">
+          {review.conversations.map((conv) => {
+            const ex = expandedRound === conv.round;
+            return (
+              <div key={conv.round} className="glass overflow-hidden">
+                <button onClick={() => setExpandedRound(ex ? null : conv.round)} className="w-full p-5 text-left flex items-start gap-4 hover:bg-[rgba(0,0,0,0.01)] transition-colors">
+                  <span className="text-[#86868b] text-[13px] font-medium mt-0.5 shrink-0 w-12">第 {conv.round} 轮</span>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-[14px] font-medium text-[#1d1d1f] mb-1 line-clamp-2">{conv.question}</p>
+                    {conv.userAnswer && <p className="text-[13px] text-[#86868b] line-clamp-1">{conv.userAnswer}</p>}
                   </div>
-                  {conv.evaluation && (
-                    <div>
-                      <div className="text-xs text-gray-500 mb-2 font-medium">📝 AI 评价</div>
-                      <div className="p-3 bg-blue-500/5 border border-blue-500/20 rounded-lg text-sm text-gray-300 whitespace-pre-wrap">{conv.evaluation}</div>
-                    </div>
-                  )}
-                  {conv.correctAnswer && (
-                    <div>
-                      <div className="text-xs text-gray-500 mb-2 font-medium">✅ 正确答案</div>
-                      <div className="p-3 bg-green-500/5 border border-green-500/20 rounded-lg text-sm text-gray-300 whitespace-pre-wrap">{conv.correctAnswer}</div>
-                    </div>
-                  )}
-                  {review.promptTrees && review.promptTrees[conv.round - 1]?.length > 0 && (
-                    <div>
-                      <div className="text-xs text-gray-500 mb-2 font-medium">🌳 追问路径可视化（AI 本可追问的方向）</div>
-                      <div className="p-3 bg-gray-800 rounded-lg">
-                        <ul className="space-y-1.5">
-                          {review.promptTrees[conv.round - 1].map((node) => (
-                            <li key={node.id} className="flex items-start gap-3 text-sm text-gray-400">
-                              <span className="text-xs px-1.5 py-0.5 rounded shrink-0 mt-0.5 bg-gray-700 text-gray-400">{node.questionType}</span>
-                              <span>{node.question}</span>
+                  <span className="text-[#86868b] text-[13px] shrink-0 mt-0.5 transition-transform duration-300" style={{ transform: ex ? 'rotate(180deg)' : 'rotate(0deg)' }}>▼</span>
+                </button>
+                {ex && (
+                  <div className="px-5 pb-5 space-y-5">
+                    <S label="你的回答"><div className="p-4 bg-[rgba(0,0,0,0.02)] rounded-xl text-[14px] text-[#6e6e73] leading-relaxed whitespace-pre-wrap">{conv.userAnswer || '（未作答）'}</div></S>
+                    {conv.evaluation && <S label="AI 评价"><div className="p-4 bg-[rgba(0,113,227,0.04)] rounded-xl text-[14px] text-[#6e6e73] leading-relaxed whitespace-pre-wrap">{conv.evaluation}</div></S>}
+                    {conv.correctAnswer && <S label="正确答案"><div className="p-4 bg-[rgba(52,199,89,0.06)] rounded-xl text-[14px] text-[#6e6e73] leading-relaxed whitespace-pre-wrap">{conv.correctAnswer}</div></S>}
+                    {review.promptTrees && review.promptTrees[conv.round - 1]?.length > 0 && (
+                      <S label="追问路径可视化">
+                        <div className="p-4 bg-[rgba(0,0,0,0.02)] rounded-xl"><ul className="space-y-2">
+                          {review.promptTrees[conv.round - 1].map((n) => (
+                            <li key={n.id} className="flex items-start gap-3 text-[13px] text-[#86868b]">
+                              <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-[rgba(0,0,0,0.04)] text-[#6e6e73] shrink-0 mt-0.5">{n.questionType}</span>
+                              <span>{n.question}</span>
                             </li>
                           ))}
-                        </ul>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          ))}
+                        </ul></div>
+                      </S>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       </main>
     </div>
   );
+}
+
+function S({ label, children }: { label: string; children: React.ReactNode }) {
+  return <div><div className="text-[11px] font-semibold text-[#86868b] uppercase tracking-[0.06em] mb-2">{label}</div>{children}</div>;
 }

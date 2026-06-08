@@ -1,5 +1,6 @@
 package com.mockmate.material.service;
 
+import com.mockmate.interview.repository.InterviewSessionRepository;
 import com.mockmate.material.dto.MaterialDetailResponse;
 import com.mockmate.material.dto.MaterialResponse;
 import com.mockmate.material.model.Material;
@@ -28,6 +29,7 @@ import java.util.UUID;
 public class MaterialService {
 
     private final MaterialRepository materialRepository;
+    private final InterviewSessionRepository sessionRepository;
 
     @Value("${mockmate.storage.path:./data}")
     private String storageBasePath;
@@ -112,11 +114,22 @@ public class MaterialService {
     public void deleteMaterial(Long materialId) {
         Material material = materialRepository.findById(materialId)
                 .orElseThrow(() -> new IllegalArgumentException("资料不存在"));
-        if (material.getRawFilePath() != null)
-            try { Files.deleteIfExists(Path.of(material.getRawFilePath())); } catch (IOException ignored) {}
-        if (material.getParsedFilePath() != null)
-            try { Files.deleteIfExists(Path.of(material.getParsedFilePath())); } catch (IOException ignored) {}
+
+        // 解除所有面试会话对该资料的引用，避免外键约束报错
+        sessionRepository.nullifyResumeMaterial(material);
+        sessionRepository.nullifyJdMaterial(material);
+
+        // 清理磁盘文件（文件可能已被手动删除，忽略异常）
+        deleteFileSilently(material.getRawFilePath());
+        deleteFileSilently(material.getParsedFilePath());
+
         materialRepository.delete(material);
+    }
+
+    private void deleteFileSilently(String filePath) {
+        if (filePath != null) {
+            try { Files.deleteIfExists(Path.of(filePath)); } catch (Exception ignored) {}
+        }
     }
 
     public void loadContentFromDisk(Material material) {
@@ -127,7 +140,7 @@ public class MaterialService {
             if (material.getParsedFilePath() != null && material.getParsedContent() == null) {
                 material.setParsedContent(Files.readString(Path.of(material.getParsedFilePath()), StandardCharsets.UTF_8));
             }
-        } catch (IOException e) {
+        } catch (Exception e) {
             log.warn("Failed to load material content from disk: {}", e.getMessage());
         }
     }

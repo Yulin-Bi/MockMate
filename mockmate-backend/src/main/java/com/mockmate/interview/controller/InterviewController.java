@@ -42,4 +42,10 @@ public class InterviewController {
     public ResponseEntity<List<InterviewMessageDto>> getHistory(@PathVariable Long sessionId) {
         return ResponseEntity.ok(interviewService.getHistory(sessionId));
     }
+
+    @DeleteMapping("/{sessionId}")
+    public ResponseEntity<Void> deleteSession(@PathVariable Long sessionId) {
+        interviewService.deleteSession(sessionId);
+        return ResponseEntity.noContent().build();
+    }
 }

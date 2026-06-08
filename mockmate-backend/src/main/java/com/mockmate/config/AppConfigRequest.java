@@ -8,8 +8,7 @@ public class AppConfigRequest {
     @NotBlank(message = "供应商名称不能为空")
     private String providerName;
 
-    @NotBlank(message = "API Key 不能为空")
-    private String apiKeyValue;
+    private String apiKeyValue;  // 首次配置时必填，更新时可留空（保留原值）
 
     private String baseUrl;
     private String modelName;

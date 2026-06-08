@@ -201,6 +201,19 @@ public class InterviewService {
         sessionRepository.save(session);
     }
 
+    @Transactional
+    public void deleteSession(Long sessionId) {
+        InterviewSession session = sessionRepository.findById(sessionId)
+                .orElseThrow(() -> new IllegalArgumentException("面试会话不存在"));
+
+        // 按外键依赖顺序清理：子表 → 父表
+        promptTreeRepository.deleteBySession(session);
+        evaluationRepository.deleteBySession(session);
+        weaknessRepository.deleteBySession(session);
+        messageRepository.deleteBySession(session);
+        sessionRepository.delete(session);
+    }
+
     public List<InterviewSessionResponse> listSessions() {
         return sessionRepository.findAllByOrderByCreatedAtDesc().stream()
                 .map(s -> InterviewSessionResponse.builder()

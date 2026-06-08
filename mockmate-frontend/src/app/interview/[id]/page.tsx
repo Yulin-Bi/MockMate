@@ -6,6 +6,10 @@ import { Navbar } from '@/components/Navbar';
 import { interviewApi, materialsApi, configsApi } from '@/api/endpoints';
 import type { InterviewSessionResponse, InterviewMessageDto, MaterialResponse, InterviewConfigResponse } from '@/types';
 
+const sc = "w-full px-4 py-2.5 bg-white/40 border border-white/30 rounded-xl text-[14px] text-[#1d1d1f] focus:outline-none focus:border-[#0071e3]/50 transition-all appearance-none cursor-pointer";
+const ic = "flex-1 px-5 py-3.5 bg-white/40 border border-white/30 rounded-2xl focus:outline-none focus:border-[#0071e3]/50 focus:bg-white/60 text-[14px] text-[#1d1d1f] placeholder:text-[#86868b]/60 disabled:opacity-50 transition-all";
+const bc = "px-6 py-3.5 bg-[#0071e3] hover:bg-[#0077ed] disabled:opacity-30 disabled:cursor-not-allowed rounded-2xl text-[14px] font-semibold text-white transition-all active:scale-[0.98]";
+
 export default function InterviewPage() {
   const router = useRouter();
   const params = useParams();
@@ -24,149 +28,90 @@ export default function InterviewPage() {
   const chatEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const init = async () => {
-      const isNew = sessionId === 'new';
-      if (isNew) {
-        const configId = searchParams?.get('configId');
-        if (configId) setSelectedConfigId(Number(configId));
+    (async () => {
+      if (sessionId === 'new') {
+        const cid = searchParams?.get('configId'); if (cid) setSelectedConfigId(Number(cid));
         const [m, c] = await Promise.all([materialsApi.list(), configsApi.listActive()]);
-        setMaterials(m); setConfigs(c);
-        setInitializing(false);
+        setMaterials(m); setConfigs(c); setInitializing(false);
       } else if (sessionId) {
-        try {
-          const [msgs, hist] = await Promise.all([interviewApi.listSessions(), interviewApi.getHistory(Number(sessionId))]);
-          const s = msgs.find(s => s.sessionId === Number(sessionId));
-          setSession(s || null); setMessages(hist);
-        } catch {}
+        try { const [ms, h] = await Promise.all([interviewApi.listSessions(), interviewApi.getHistory(Number(sessionId))]); setSession(ms.find(s => s.sessionId === Number(sessionId)) || null); setMessages(h); } catch {}
         setInitializing(false);
       }
-    };
-    init();
+    })();
   }, [sessionId, searchParams]);
 
   useEffect(() => { chatEndRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages]);
 
-  const startNewInterview = async () => {
+  const start = async () => {
     setLoading(true);
-    try {
-      const res = await interviewApi.start({
-        configId: selectedConfigId ?? undefined,
-        resumeMaterialId: selectedResumeId ?? undefined,
-        jdMaterialId: selectedJdId ?? undefined,
-      });
-      setSession(res);
-      const hist = await interviewApi.getHistory(res.sessionId);
-      setMessages(hist);
-      router.replace(`/interview/${res.sessionId}`);
-    } finally { setLoading(false); }
+    try { const r = await interviewApi.start({ configId: selectedConfigId ?? undefined, resumeMaterialId: selectedResumeId ?? undefined, jdMaterialId: selectedJdId ?? undefined }); setSession(r); setMessages(await interviewApi.getHistory(r.sessionId)); router.replace(`/interview/${r.sessionId}`); }
+    finally { setLoading(false); }
   };
-
-  const handleSubmitAnswer = async () => {
+  const submit = async () => {
     if (!answer.trim() || !session?.sessionId) return;
-    setLoading(true);
-    const msg = answer;
-    setAnswer('');
-    setMessages(prev => [...prev, {
-      id: Date.now(), round: session.currentRound, role: 'USER', type: 'ANSWER', content: msg, createdAt: new Date().toISOString()
-    }]);
-    try {
-      const res = await interviewApi.answer(session.sessionId, { answer: msg });
-      setSession(res);
-      const hist = await interviewApi.getHistory(session.sessionId);
-      setMessages(hist);
-    } finally { setLoading(false); }
+    setLoading(true); const m = answer; setAnswer('');
+    setMessages(p => [...p, { id: Date.now(), round: session.currentRound, role: 'USER', type: 'ANSWER', content: m, createdAt: new Date().toISOString() }]);
+    try { const r = await interviewApi.answer(session.sessionId, { answer: m }); setSession(r); setMessages(await interviewApi.getHistory(session.sessionId)); }
+    finally { setLoading(false); }
   };
+  const end = async () => { if (!session?.sessionId) return; await interviewApi.end(session.sessionId); router.push(`/review/${session.sessionId}`); };
 
-  const endInterview = async () => {
-    if (!session?.sessionId) return;
-    await interviewApi.end(session.sessionId);
-    router.push(`/review/${session.sessionId}`);
-  };
-
-  if (sessionId === 'new') {
-    return (
-      <div><Navbar />
-        <main className="max-w-2xl mx-auto px-4 py-10">
-          <h1 className="text-2xl font-bold mb-8">开始新面试</h1>
-          <div className="space-y-6">
-            <div>
-              <label className="block text-sm text-gray-400 mb-2">面试配置</label>
-              <select value={selectedConfigId ?? ''} onChange={e => setSelectedConfigId(Number(e.target.value) || null)}
-                className="w-full px-3 py-2 bg-gray-800 border border-gray-700 rounded-lg text-sm">
-                <option value="">使用默认配置</option>
-                {configs.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className="block text-sm text-gray-400 mb-2">选择简历</label>
-              <select value={selectedResumeId ?? ''} onChange={e => setSelectedResumeId(Number(e.target.value) || null)}
-                className="w-full px-3 py-2 bg-gray-800 border border-gray-700 rounded-lg text-sm">
-                <option value="">不使用简历</option>
-                {materials.filter(m => m.type === 'RESUME').map(m => <option key={m.id} value={m.id}>{m.fileName}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className="block text-sm text-gray-400 mb-2">选择 JD</label>
-              <select value={selectedJdId ?? ''} onChange={e => setSelectedJdId(Number(e.target.value) || null)}
-                className="w-full px-3 py-2 bg-gray-800 border border-gray-700 rounded-lg text-sm">
-                <option value="">不使用 JD</option>
-                {materials.filter(m => m.type === 'JD').map(m => <option key={m.id} value={m.id}>{m.fileName}</option>)}
-              </select>
-            </div>
-            <button onClick={startNewInterview} disabled={loading}
-              className="w-full py-3 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 rounded-lg font-medium transition-colors">
-              {loading ? '正在生成第一个问题...' : '开始面试'}
-            </button>
-          </div>
-        </main>
+  if (sessionId === 'new') return (
+    <div><Navbar /><main className="max-w-lg mx-auto px-6 py-12 relative z-10">
+      <h1 className="text-[32px] font-bold tracking-[0.02em] text-[#1d1d1f] mb-2">开始新面试</h1>
+      <p className="text-[#6e6e73] text-[15px] font-medium mb-8">选择面试配置和参考资料</p>
+      <div className="glass-elevated p-6 space-y-5">
+        <F label="面试配置"><select value={selectedConfigId ?? ''} onChange={e => setSelectedConfigId(Number(e.target.value) || null)} className={sc}><option value="">使用默认配置</option>{configs.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></F>
+        <F label="选择简历"><select value={selectedResumeId ?? ''} onChange={e => setSelectedResumeId(Number(e.target.value) || null)} className={sc}><option value="">不使用简历</option>{materials.filter(m => m.type === 'RESUME').map(m => <option key={m.id} value={m.id}>{m.fileName}</option>)}</select></F>
+        <F label="选择 JD"><select value={selectedJdId ?? ''} onChange={e => setSelectedJdId(Number(e.target.value) || null)} className={sc}><option value="">不使用 JD</option>{materials.filter(m => m.type === 'JD').map(m => <option key={m.id} value={m.id}>{m.fileName}</option>)}</select></F>
+        <button onClick={start} disabled={loading} className="w-full py-3.5 bg-[#0071e3] hover:bg-[#0077ed] disabled:opacity-30 disabled:cursor-not-allowed rounded-2xl text-[15px] font-semibold text-white transition-all active:scale-[0.98]">{loading ? '正在生成...' : '开始面试'}</button>
       </div>
-    );
-  }
+    </main></div>
+  );
+
+  const qa = messages.filter(m => m.type === 'QUESTION' || m.type === 'ANSWER');
+  const ev = messages.filter(m => m.type === 'EVALUATION');
 
   return (
     <div><Navbar />
-      <main className="max-w-3xl mx-auto px-4 py-6 flex flex-col h-[calc(100vh-3.5rem-3rem)]">
-        <div className="flex items-center justify-between mb-4 text-sm">
-          <span className="text-gray-400">第 {session?.currentRound ?? 0} 轮</span>
-          <span className={`px-2 py-0.5 rounded text-xs ${session?.status === 'IN_PROGRESS' ? 'bg-yellow-500/20 text-yellow-400' : 'bg-green-500/20 text-green-400'}`}>
-            {session?.status === 'IN_PROGRESS' ? '进行中' : '已完成'}
-          </span>
-          <button onClick={endInterview} className="text-red-400 hover:text-red-300 text-xs">结束面试</button>
+      <main className="max-w-3xl mx-auto px-6 py-4 flex flex-col h-[calc(100vh-3.5rem-2rem)] relative z-10">
+        <div className="flex items-center justify-between mb-3 text-[13px]">
+          <span className="text-[#6e6e73] font-medium">第 {session?.currentRound ?? 0} 轮</span>
+          <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium ${session?.status === 'IN_PROGRESS' ? 'bg-[rgba(255,159,10,0.12)] text-[#ff9f0a]' : 'bg-[rgba(52,199,89,0.12)] text-[#34c759]'}`}>{session?.status === 'IN_PROGRESS' ? '进行中' : '已完成'}</span>
+          <button onClick={end} className="text-[#86868b] hover:text-[#ff3b30] text-[12px] font-medium transition-colors">结束面试</button>
         </div>
 
-        <div className="flex-1 overflow-y-auto space-y-4 pb-4">
-          {messages.filter(m => m.type === 'QUESTION' || m.type === 'ANSWER').map((m) => (
+        <div className="flex-1 overflow-y-auto space-y-5 pb-4 scroll-smooth">
+          {qa.map((m) => (
             <div key={m.id} className={`flex ${m.role === 'USER' ? 'justify-end' : 'justify-start'}`}>
-              <div className={`max-w-[80%] px-4 py-3 rounded-xl text-sm ${m.role === 'USER' ? 'bg-indigo-600 text-white rounded-br-sm' : 'bg-gray-800 text-gray-100 rounded-bl-sm'}`}>
-                <div className="text-xs text-gray-300 mb-1 font-medium">{m.role === 'AI' ? '🤖 面试官' : '👤 你'}</div>
-                <div className="whitespace-pre-wrap leading-relaxed">{m.content}</div>
+              <div className={`max-w-[78%] px-5 py-3.5 rounded-2xl text-[14px] leading-relaxed ${m.role === 'USER' ? 'bg-[#0071e3] text-white rounded-br-md' : 'glass text-[#1d1d1f] rounded-bl-md'}`}>
+                <div className={`text-[11px] mb-1.5 font-semibold uppercase tracking-wide ${m.role === 'USER' ? 'text-white/60' : 'text-[#0071e3]'}`}>{m.role === 'AI' ? '面试官' : '你'}</div>
+                <div className="whitespace-pre-wrap">{m.content}</div>
               </div>
             </div>
           ))}
-          {messages.filter(m => m.type === 'EVALUATION').map((m) => (
-            <div key={m.id} className="p-4 bg-gray-800/50 border border-gray-700 rounded-xl text-sm">
-              <div className="whitespace-pre-wrap leading-relaxed text-gray-300">{m.content}</div>
-            </div>
+          {ev.map((m) => (
+            <div key={m.id} className="glass-elevated p-5 text-[14px] leading-relaxed text-[#6e6e73] whitespace-pre-wrap">{m.content}</div>
           ))}
           {loading && (
-            <div className="flex justify-start"><div className="px-4 py-3 bg-gray-800 rounded-xl rounded-bl-sm text-sm">
-              <div className="flex gap-1"><span className="w-2 h-2 bg-gray-500 rounded-full animate-bounce" /><span className="w-2 h-2 bg-gray-500 rounded-full animate-bounce" style={{ animationDelay: '0.1s' }} /><span className="w-2 h-2 bg-gray-500 rounded-full animate-bounce" style={{ animationDelay: '0.2s' }} /></div>
+            <div className="flex justify-start"><div className="glass px-5 py-3.5 rounded-2xl rounded-bl-md flex gap-1.5">
+              <span className="w-2 h-2 bg-[#86868b] rounded-full animate-bounce" /><span className="w-2 h-2 bg-[#86868b] rounded-full animate-bounce [animation-delay:0.1s]" /><span className="w-2 h-2 bg-[#86868b] rounded-full animate-bounce [animation-delay:0.2s]" />
             </div></div>
           )}
           <div ref={chatEndRef} />
         </div>
 
         {session?.status === 'IN_PROGRESS' && (
-          <div className="flex gap-3 pt-4 border-t border-gray-800">
-            <input value={answer} onChange={e => setAnswer(e.target.value)}
-              onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSubmitAnswer(); } }}
-              placeholder="输入你的回答... (Enter 发送)" disabled={loading}
-              className="flex-1 px-4 py-3 bg-gray-800 border border-gray-700 rounded-xl focus:outline-none focus:border-indigo-500 text-sm disabled:opacity-50" />
-            <button onClick={handleSubmitAnswer} disabled={loading || !answer.trim()}
-              className="px-6 py-3 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 rounded-xl text-sm font-medium transition-colors">发送</button>
+          <div className="flex gap-3 pt-4">
+            <input value={answer} onChange={e => setAnswer(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(); } }} placeholder="输入你的回答... (Enter 发送)" disabled={loading} className={ic} />
+            <button onClick={submit} disabled={loading || !answer.trim()} className={bc}>发送</button>
           </div>
         )}
       </main>
     </div>
   );
+}
+
+function F({ label, children }: { label: string; children: React.ReactNode }) {
+  return <div><label className="block text-[13px] font-medium text-[#6e6e73] mb-2">{label}</label>{children}</div>;
 }

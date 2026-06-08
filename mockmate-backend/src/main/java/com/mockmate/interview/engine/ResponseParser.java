@@ -25,33 +25,49 @@ public class ResponseParser {
 
     /**
      * Parse the AI's full response text into structured parts.
+     * Supports two prompt output formats:
+     *   (a) Evaluation:  ### 评价 / ### 正确答案 / ### 薄弱点
+     *   (b) Review:      ### 整体评价 / ### 追问路径 / ### 薄弱点汇总
      */
     public ParsedResponse parse(String fullResponse) {
         ParsedResponse result = new ParsedResponse();
 
-        // Parse evaluation section
-        int evalStart = fullResponse.indexOf("### 评价");
+        // Normalize section markers
+        int evalStart = indexOfSection(fullResponse, "### 评价", "### 整体评价");
         int correctStart = fullResponse.indexOf("### 正确答案");
         int followUpStart = fullResponse.indexOf("### 追问路径");
-        int weaknessStart = fullResponse.indexOf("### 薄弱点");
+        int weaknessStart = indexOfSection(fullResponse, "### 薄弱点", "### 薄弱点汇总");
         int nextQStart = fullResponse.indexOf("### 下一个问题");
 
-        if (evalStart >= 0 && correctStart > evalStart) {
-            result.setEvaluation(fullResponse.substring(evalStart + 7, correctStart).trim());
+        // ── Evaluation ──
+        // End boundary: next section after "### 评价" (正确答案 > 追问路径 > 薄弱点 > text end)
+        int evalEnd = firstNonNegative(correctStart, followUpStart, weaknessStart, nextQStart, fullResponse.length());
+        if (evalStart >= 0 && evalEnd > evalStart) {
+            result.setEvaluation(fullResponse.substring(
+                    fullResponse.indexOf('\n', evalStart) + 1, evalEnd).trim());
         }
 
-        if (correctStart >= 0 && followUpStart > correctStart) {
-            result.setCorrectAnswer(fullResponse.substring(correctStart + 9, followUpStart).trim());
+        // ── Correct answer ──
+        // End boundary: next section after "### 正确答案"
+        int correctEnd = firstNonNegative(followUpStart, weaknessStart, nextQStart, fullResponse.length());
+        if (correctStart >= 0 && correctEnd > correctStart) {
+            result.setCorrectAnswer(fullResponse.substring(
+                    fullResponse.indexOf('\n', correctStart) + 1, correctEnd).trim());
         }
 
-        // Parse JSON blocks from follow-up tree and weaknesses
-        result.setFollowUpTree(extractJsonBlock(fullResponse, "```json", "```"));
-        result.setWeaknessesRaw(extractJsonBlock(fullResponse,
-                fullResponse.indexOf("```json", weaknessStart > 0 ? weaknessStart : 0) >= 0 ?
-                        "```json" : "```json",
-                "```"));
+        // ── Follow-up tree JSON (search only from "### 追问路径" onwards) ──
+        if (followUpStart >= 0) {
+            result.setFollowUpTree(extractJsonBlock(
+                    fullResponse.substring(followUpStart), "```json", "```"));
+        }
 
-        // Extract next question
+        // ── Weaknesses JSON (search only from "### 薄弱点" onwards) ──
+        if (weaknessStart >= 0) {
+            result.setWeaknessesRaw(extractJsonBlock(
+                    fullResponse.substring(weaknessStart), "```json", "```"));
+        }
+
+        // ── Next question ──
         if (nextQStart >= 0) {
             String nextQ = fullResponse.substring(nextQStart + 10).trim();
             if (!nextQ.contains("面试结束")) {
@@ -60,6 +76,24 @@ public class ResponseParser {
         }
 
         return result;
+    }
+
+    /** Return index of the first found section marker; -1 if none found. */
+    private int indexOfSection(String text, String... markers) {
+        for (String marker : markers) {
+            int idx = text.indexOf(marker);
+            if (idx >= 0) return idx;
+        }
+        return -1;
+    }
+
+    /** Return the smallest positive value from the given candidates. */
+    private int firstNonNegative(int... candidates) {
+        int min = Integer.MAX_VALUE;
+        for (int c : candidates) {
+            if (c >= 0 && c < min) min = c;
+        }
+        return min == Integer.MAX_VALUE ? -1 : min;
     }
 
     /**

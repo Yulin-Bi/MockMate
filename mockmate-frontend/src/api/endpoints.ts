@@ -13,6 +13,10 @@ import type {
   ReviewResponse,
   ReviewWeakness,
   PracticeRequest,
+  KnowledgeResponse,
+  KnowledgeRequest,
+  CrawlRequest,
+  ExtractRequest,
 } from '@/types';
 
 // ─── App Config ──────────────────────────────
@@ -69,6 +73,8 @@ export const interviewApi = {
     api.get<InterviewSessionResponse[]>('/interviews').then(r => r.data),
   getHistory: (sessionId: number) =>
     api.get<InterviewMessageDto[]>(`/interviews/${sessionId}/history`).then(r => r.data),
+  deleteSession: (sessionId: number) =>
+    api.delete(`/interviews/${sessionId}`),
 };
 
 // ─── Review ──────────────────────────────────
@@ -79,4 +85,31 @@ export const reviewApi = {
     api.get<ReviewWeakness[]>('/reviews/weaknesses').then(r => r.data),
   createPractice: (data: PracticeRequest) =>
     api.post<InterviewSessionResponse>('/reviews/practice', data).then(r => r.data),
+};
+
+// ─── Knowledge Base ──────────────────────────
+export const knowledgeApi = {
+  list: (params?: { company?: string; tag?: string }) =>
+    api.get<KnowledgeResponse[]>('/knowledge', { params }).then(r => r.data),
+  get: (id: number) =>
+    api.get<KnowledgeResponse>(`/knowledge/${id}`).then(r => r.data),
+  create: (data: KnowledgeRequest) =>
+    api.post<KnowledgeResponse>('/knowledge', data).then(r => r.data),
+  update: (id: number, data: KnowledgeRequest) =>
+    api.put<KnowledgeResponse>(`/knowledge/${id}`, data).then(r => r.data),
+  delete: (id: number) =>
+    api.delete(`/knowledge/${id}`),
+  crawl: (data: CrawlRequest) =>
+    api.post<KnowledgeResponse>('/knowledge/crawl', data).then(r => r.data),
+  extract: (data: ExtractRequest) =>
+    api.post<KnowledgeResponse>('/knowledge/extract', data).then(r => r.data),
+  upload: (file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    return api.post<KnowledgeResponse[]>('/knowledge/upload', form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    }).then(r => r.data);
+  },
+  listCompanies: () =>
+    api.get<KnowledgeResponse[]>('/knowledge/companies').then(r => r.data),
 };
